@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Datasheet download</title>
+<style>:root{color-scheme:light dark;--bg:#f3f6f8;--ink:#14212b;--soft:#526270;--line:#cfd8df;--go:#0b6b4f;--stop:#9a4a00;--bar:#1b7fb5}@media(prefers-color-scheme:dark){:root{--bg:#121b22;--ink:#e8eef2;--soft:#9fb0bd;--line:#2f3e4a;--go:#3fbf95;--stop:#f0a35c;--bar:#4fb0e3}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}main{max-width:30rem;margin:0 auto;padding:2rem 1.25rem 3rem}h1{font-size:1.15rem;margin:0}
+#state{font-size:2.4rem;font-weight:700;line-height:1.15;margin:1.2rem 0 .2rem}#state.go{color:var(--go)}#state.stop{color:var(--stop)}progress{width:100%;height:.8rem;accent-color:var(--bar);margin:1rem 0 .3rem}
+dl{display:grid;grid-template-columns:1fr auto;margin:1.4rem 0;border-top:1px solid var(--line)}dt,dd{margin:0;padding:.55rem 0;border-bottom:1px solid var(--line)}dt{color:var(--soft)}dd{text-align:right;font-variant-numeric:tabular-nums}
+button{width:100%;min-height:3.4rem;border-radius:.6rem;font:inherit;font-weight:600;margin-top:.7rem;border:2px solid var(--ink);background:none;color:var(--ink)}button#main{background:var(--ink);color:var(--bg)}button:disabled{opacity:.45}button:focus-visible{outline:3px solid var(--bar);outline-offset:3px}#say{min-height:3rem;color:var(--soft);margin:1rem 0 0}</style></head><body><main>
+<h1>Datasheet download</h1><p id="state">Not connected</p><div id="box" hidden><progress id="bar" max="1" value="0" aria-label="Done"></progress><div id="count"></div><dl id="facts"></dl><button id="main"></button><button id="again">Check again</button></div><p id="say" role="status"></p></main>
+<script>
+const $=i=>document.getElementById(i);let key=location.hash.slice(1);try{if(key)localStorage.k=key;else key=localStorage.k||""}catch(e){}
+const E=new TextEncoder,hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""),topic=async w=>"s"+hex(await crypto.subtle.digest("SHA-256",E.encode(w+key))).slice(0,40);
+const sign=async s=>hex(await crypto.subtle.sign("HMAC",await crypto.subtle.importKey("raw",E.encode(key),{name:"HMAC",hash:"SHA-256"},false,["sign"]),E.encode(s)));
+const num=x=>x===""?"?":Number(x).toLocaleString("en");let busy=false,paused=false;
+function show(d){paused=d.state==="PAUSED";const run=d.state==="RUNNING";$("state").textContent=paused?"Paused":run?"Running":"Starting again by itself";$("state").className=run?"go":"stop";$("bar").value=d.done/d.total||0;
+$("count").textContent=num(d.done)+" of "+num(d.total)+" done";const left=(d.total-d.done)/d.speed,F=[["Speed",num(d.speed)+" per hour"],["Time left",left>0&&isFinite(left)?(left>48?Math.round(left/24)+" days":Math.round(left)+" hours"):"?"],["Google Drive",d.drive==="connected"?"connected":"NOT connected"],["Waiting to be sent",num(d.waiting)],["Read and sorted",num(d.sorted)],["Chips where both readers agree",num(d.agree)],["Failed, asked again later",num(d.failed)],["Free on the server",d.free||"?"]];
+$("facts").replaceChildren(...F.flatMap(([a,b])=>{const t=document.createElement("dt"),v=document.createElement("dd");t.textContent=a;v.textContent=b;return[t,v]}));$("main").textContent=paused?"Resume the download":"Pause the download";$("box").hidden=false}
+async function ask(c){if(busy)return;busy=true;$("main").disabled=$("again").disabled=true;$("say").textContent=c==="status"?"Asking the server…":c==="pause"?"Pausing…":"Resuming…";let ws;
+try{const n=hex(crypto.getRandomValues(new Uint8Array(12))),t=Date.now(),m=await sign("in"+c+"|"+t+"|"+n),out=await topic("out"),inn=await topic("in");
+const d=await new Promise((ok,no)=>{const end=setTimeout(()=>no(1),50000);ws=new WebSocket("wss://ntfy.sh/"+out+"/ws");ws.onerror=()=>{clearTimeout(end);no(2)};
+ws.onopen=()=>fetch("https://ntfy.sh/"+inn,{method:"POST",headers:{Cache:"no"},body:JSON.stringify({c,t,n,m})}).then(r=>{if(!r.ok)no(3)},()=>no(2));
+ws.onmessage=async e=>{try{const x=JSON.parse(JSON.parse(e.data).message),b=JSON.parse(x.b);if(b.n===n&&x.m===await sign("out"+x.b)){clearTimeout(end);ok(b)}}catch(_){}}});
+show(d);$("say").textContent="As of "+new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})+"."}
+catch(e){$("say").textContent=e===1?"The server did not answer. Check again in 2 minutes; it starts itself again after a fault.":"No connection. Check the phone's internet, then try again.";if($("box").hidden){$("box").hidden=false;$("main").textContent="Pause the download"}}
+finally{if(ws)ws.close();busy=false;$("main").disabled=$("again").disabled=false}}
+$("main").onclick=()=>ask(paused?"resume":"pause");$("again").onclick=()=>ask("status");
+if(key)ask("status");else $("say").textContent="Open this page with your private link.";
+</script></body></html>
