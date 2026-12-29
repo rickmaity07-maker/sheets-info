@@ -16,7 +16,7 @@ $("facts").replaceChildren(...F.flatMap(([a,b])=>{const t=document.createElement
 async function ask(c){if(busy)return;busy=true;$("main").disabled=$("again").disabled=true;$("say").textContent=c==="status"?"Asking the server…":c==="pause"?"Pausing…":"Resuming…";let ws;
 try{const n=hex(crypto.getRandomValues(new Uint8Array(12))),t=Date.now(),m=await sign("in"+c+"|"+t+"|"+n),out=await topic("out"),inn=await topic("in");
 const d=await new Promise((ok,no)=>{const end=setTimeout(()=>no(1),50000);ws=new WebSocket("wss://ntfy.sh/"+out+"/ws");ws.onerror=()=>{clearTimeout(end);no(2)};
-ws.onopen=()=>fetch("https://ntfy.sh/"+inn,{method:"POST",headers:{Cache:"no"},body:JSON.stringify({c,t,n,m})}).then(r=>{if(!r.ok)no(3)},()=>no(2));
+ws.onopen=()=>fetch("https://ntfy.sh/"+inn+"?cache=no",{method:"POST",mode:"no-cors",body:JSON.stringify({c,t,n,m})}).catch(()=>{clearTimeout(end);no(2)});
 ws.onmessage=async e=>{try{const x=JSON.parse(JSON.parse(e.data).message),b=JSON.parse(x.b);if(b.n===n&&x.m===await sign("out"+x.b)){clearTimeout(end);ok(b)}}catch(_){}}});
 show(d);$("say").textContent="As of "+new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})+"."}
 catch(e){$("say").textContent=e===1?"The server did not answer. Check again in 2 minutes; it starts itself again after a fault.":"No connection. Check the phone's internet, then try again.";if($("box").hidden){$("box").hidden=false;$("main").textContent="Pause the download"}}
